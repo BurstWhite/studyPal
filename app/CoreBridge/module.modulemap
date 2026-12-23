@@ -1,0 +1,4 @@
+module StudyPalCore {
+  header "StudyPalCore.h"
+  export *
+}

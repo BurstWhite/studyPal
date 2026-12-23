@@ -1,113 +1,18 @@
-Default to using Bun instead of Node.js.
+studyPal is a Go core (`core/`) inside a native SwiftUI app (`app/`) for macOS 14+ and iOS 17+. README.md describes the layout.
 
-- Use `bun <file>` instead of `node <file>` or `ts-node <file>`
-- Use `bun test` instead of `jest` or `vitest`
-- Use `bun check` instead of `tsc --noEmit`
-- Use `bun build <file.html|file.ts|file.css>` instead of `webpack` or `esbuild`
-- Use `bun install` instead of `npm install` or `yarn install` or `pnpm install`
-- Use `bun run <script>` instead of `npm run <script>` or `yarn run <script>` or `pnpm run <script>`
-- Use `bunx <package> <command>` instead of `npx <package> <command>`
-- Bun automatically loads .env, so don't use dotenv.
+## Commands
 
-## APIs
+- Core: from `core/`, `gofmt -l .`, `go vet ./...`, `go test -race ./...`
+- App: `xcodebuild -project app/studyPal.xcodeproj -scheme studyPal -destination 'platform=macOS,arch=arm64' test`; for the iPhone use `-destination 'platform=iOS Simulator,name=iPhone 17'`. Building the app builds the core.
+- API without the app: `go run ./cmd/studypal-server -data <empty folder>` from `core/`
 
-- `Bun.serve()` supports WebSockets, HTTPS, and routes. Don't use `express`.
-- `bun:sqlite` for SQLite. Don't use `better-sqlite3`.
-- `Bun.redis` for Redis. Don't use `ioredis`.
-- `Bun.sql` for Postgres. Don't use `pg` or `postgres.js`.
-- `WebSocket` is built-in. Don't use `ws`.
-- Prefer `Bun.file` over `node:fs`'s readFile/writeFile
-- Bun.$`ls` instead of execa.
+## Rules
 
-## Testing
-
-Use `bun test` to run tests.
-
-```ts#index.test.ts
-import { test, expect } from "bun:test";
-
-test("hello world", () => {
-  expect(1).toBe(1);
-});
-```
-
-## Type checking
-
-Use `bun check` to type check the project. It reads `tsconfig.json` and reports the same errors as `tsc`.
-
-- `bun check src/index.ts` checks one file and what it imports
-- `bun --check src/index.ts`, `bun test --check` and `bun build --check` type check first, and do nothing else if there is an error
-
-## Frontend
-
-Use HTML imports with `Bun.serve()`. Don't use `vite`. HTML imports fully support React, CSS, Tailwind.
-
-Server:
-
-```ts#index.ts
-import index from "./index.html"
-
-Bun.serve({
-  routes: {
-    "/": index,
-    "/api/users/:id": {
-      GET: (req) => {
-        return new Response(JSON.stringify({ id: req.params.id }));
-      },
-    },
-  },
-  // optional websocket support
-  websocket: {
-    open: (ws) => {
-      ws.send("Hello, world!");
-    },
-    message: (ws, message) => {
-      ws.send(message);
-    },
-    close: (ws) => {
-      // handle close
-    }
-  },
-  development: {
-    hmr: true,
-    console: true,
-  }
-})
-```
-
-HTML files can import .tsx, .jsx or .js files directly and Bun's bundler will transpile & bundle automatically. `<link>` tags can point to stylesheets and Bun's CSS bundler will bundle.
-
-```html#index.html
-<html>
-  <body>
-    <h1>Hello, world!</h1>
-    <script type="module" src="./frontend.tsx"></script>
-  </body>
-</html>
-```
-
-With the following `frontend.tsx`:
-
-```tsx#frontend.tsx
-import React from "react";
-import { createRoot } from "react-dom/client";
-
-// import .css files directly and it works
-import './index.css';
-
-const root = createRoot(document.body);
-
-export default function Frontend() {
-  return <h1>Hello, world!</h1>;
-}
-
-root.render(<Frontend />);
-```
-
-Then, run index.ts
-
-```sh
-bun --hot ./index.ts
-```
-
-For more information, read the Bun API docs in `node_modules/bun-types/docs/**.mdx`.
+- Business logic lives in Go. Swift code shows it and provides what only the system can: keychain, EventKit, opening links, the system proxy.
+- The app calls the core by HTTP path through `CoreClient`; a new feature is a route in `core/internal/api` plus a model in `app/studyPal/Models`. After a write, call `model.changed()` so that every page reloads.
+- Users upgrade in place. Never change what an existing database, keychain item or calendar entry looks like without a migration: database migrations are appended to the list in `core/internal/db`, never edited.
+- `core/internal/syscal` hashes calendar items as JSON; changing their fields or their order rewrites every entry in the user's calendar.
+- Reminders are alarms in the system calendar. Don't add anything that needs the app to run in the background.
+- Text the user sees is in Chinese; code and comments are in English.
+- When trying things out, set `STUDYPAL_DATA_DIR` to a throwaway folder: the app then leaves the keychain, the system calendar and the network sync alone. The user's data is in `~/Library/Application Support/app.studypal.desktop`.
+- `STUDYPAL_SNAPSHOT=<file.png>` (debug builds, Mac) saves a picture of the window and quits; `STUDYPAL_PAGE` picks the page.
