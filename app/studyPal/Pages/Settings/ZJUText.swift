@@ -2,12 +2,20 @@ import Foundation
 
 /// What the ZJU account section says about syncs, and how it reads the captcha picture.
 nonisolated enum ZJUText {
-    /// One line for the latest sync of a part: when it ran, and how it went.
-    static func syncLine(_ entry: SyncLogEntry?, unit: String) -> String {
+    /// The result of the latest sync of a part, at the right of its row: how many items it
+    /// stored, or that it failed or has never run.
+    static func syncResult(_ entry: SyncLogEntry?, unit: String) -> String {
         guard let entry else { return "还没有同步过" }
+        guard entry.ok else { return "同步失败" }
+        return "\(entry.itemCount ?? 0) \(unit)"
+    }
+
+    /// The line under the result: when the part last ran, and for a failure why. Nil when it never ran.
+    static func syncDetail(_ entry: SyncLogEntry?) -> String? {
+        guard let entry else { return nil }
         let when = SettingsText.shortTime(entry.finishedAt)
-        guard entry.ok else { return "\(when) 同步失败：\(entry.message ?? "未知原因")" }
-        return "\(when) 同步成功，\(entry.itemCount ?? 0) \(unit)"
+        guard entry.ok else { return "\(when) · \(entry.message ?? "未知原因")" }
+        return "\(when) 同步"
     }
 
     /// The parts of a sync that did not finish, each as its name and reason.

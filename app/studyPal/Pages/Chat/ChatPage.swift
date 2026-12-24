@@ -24,6 +24,11 @@ struct ChatPage: View {
         content
             .navigationTitle("对话")
             .toolbar { newChatButton }
+            #if os(macOS)
+            .pageMenu(PageMenu(newItem: "新对话", canAddItem: canStartChat)) { command in
+                if command == .newItem { Task { await startChat(newChatChoice) } }
+            }
+            #endif
             .task(id: model.revision) { await reload() }
             .onChange(of: PromptTrigger(waiting: model.hasPendingPrompt, ready: defaultChoice != nil), initial: true) { _, _ in
                 sendPendingPrompt()
@@ -89,6 +94,11 @@ struct ChatPage: View {
         #endif
     }
 
+    /// Whether 新对话 can start now: no chat is being created, a model is chosen, and no sheet is open.
+    private var canStartChat: Bool {
+        !creating && newChatChoice != nil && !showingProviderEditor && !confirmingDeletion
+    }
+
     /// The conversation in view on the Mac.
     @ViewBuilder private var detail: some View {
         if providers.value?.isEmpty == true {
@@ -152,7 +162,6 @@ struct ChatPage: View {
             } label: {
                 Label("新对话", systemImage: "square.and.pencil")
             }
-            .keyboardShortcut("n", modifiers: .command)
             .disabled(creating || newChatChoice == nil)
         }
     }

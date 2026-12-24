@@ -53,11 +53,8 @@ struct AssignmentDetail: View {
                     }
                 }
                 if commands.contains(.delete) {
-                    Button(role: .destructive) {
+                    DestructiveButton(DeadlineCommand.delete.title, systemImage: DeadlineCommand.delete.systemImage) {
                         confirmingDelete = true
-                    } label: {
-                        Label(DeadlineCommand.delete.title, systemImage: DeadlineCommand.delete.systemImage)
-                            .foregroundStyle(Palette.destructive)
                     }
                 }
             }

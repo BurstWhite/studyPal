@@ -130,4 +130,15 @@ struct ChatLogicTests {
         let claude = ModelChoice(providerId: 2, model: "claude-x")
         #expect(ModelSwitch.plan(choice: claude, current: current, chatKind: .deepseek, targetKind: .anthropic, hasMessages: true) == .ask(canKeep: false))
     }
+
+    // MARK: Chat list
+
+    @Test func chatsSayTodayAndYesterdayByTheBeijingDay() {
+        let now = Dates.parse("2026-12-23T00:30:00+08:00")!
+        // The core stores UTC: 16:10 the day before is 00:10 in Beijing.
+        #expect(ChatRow.updatedLabel("2026-12-22 16:10:00", now: now) == "今天 00:10")
+        #expect(ChatRow.updatedLabel("2026-12-22 15:50:00", now: now) == "昨天 23:50")
+        #expect(ChatRow.updatedLabel("2026-12-21 15:50:00", now: now) == "12/21 23:50")
+        #expect(ChatRow.updatedLabel("", now: now) == "")
+    }
 }

@@ -63,7 +63,7 @@ struct EventEditor: View {
 
                 if existing != nil && !readOnly {
                     Section {
-                        Button("删除", role: .destructive) { confirmingDelete = true }
+                        DestructiveButton("删除") { confirmingDelete = true }
                     }
                 }
             }

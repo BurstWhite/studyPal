@@ -46,7 +46,7 @@ struct StudyBlockEditor: View {
                 }
 
                 Section {
-                    Button("删除", role: .destructive) { confirmingDelete = true }
+                    DestructiveButton("删除") { confirmingDelete = true }
                 }
             }
             .formStyle(.grouped)

@@ -5,7 +5,7 @@ struct TodayExamsCard: View {
     let exams: [UpcomingExam]
 
     var body: some View {
-        SectionCard("\(TodaySchedule.examLookaheadDays) 天内的考试", systemImage: "graduationcap") {
+        SectionCard("\(TodaySchedule.examLookaheadDays) 天内的考试") {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(exams) { exam in
                     AdaptiveRow {

@@ -3,7 +3,6 @@ import SwiftUI
 /// Open assignments that are overdue, or due within a week, with their deadlines and planned blocks.
 struct AssignmentProgressCard: View {
     let title: String
-    let emptyText: String
     let items: [ProgressAssignment]
     let isOverdue: Bool
 
@@ -14,7 +13,7 @@ struct AssignmentProgressCard: View {
             }
         }, content: {
             if items.isEmpty {
-                EmptyNote(emptyText)
+                EmptyNote("未来 7 天没有到期的作业。")
             } else {
                 // The deadline tags count down, so the list is redrawn every minute.
                 TimelineView(.everyMinute) { context in
@@ -38,11 +37,11 @@ private struct AssignmentProgressRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            AdaptiveRow(alignment: .firstTextBaseline) {
                 Text(item.title)
                     .font(.body.weight(.medium))
-                    .lineLimit(2)
-                Spacer(minLength: 4)
+                    .compactLineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if let due {
                     Tag(Deadlines.remaining(until: due, now: now).text, tone: Deadlines.tone(for: due, now: now))
                 }
@@ -51,7 +50,7 @@ private struct AssignmentProgressRow: View {
                 .font(.caption)
                 .monospacedDigit()
                 .foregroundStyle(Palette.mutedText)
-                .lineLimit(1)
+                .compactLineLimit(1)
             blocks
         }
     }

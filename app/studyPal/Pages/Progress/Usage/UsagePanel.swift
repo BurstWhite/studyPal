@@ -28,7 +28,7 @@ struct UsagePanel: View {
                         Text("当前周期内还没有额度记录，用一次 Codex 之后会出现。")
                     }
                 }
-                Text("数据来自这两个工具保存在本机的日志，只读取、不上传。\"输入\"包含写入缓存的部分。")
+                Text("数据来自这两个工具保存在本机的日志，只读取、不上传。「输入」包含写入缓存的部分。")
                     .font(.caption)
                     .foregroundStyle(Palette.mutedText)
             } else if usage.error == nil {

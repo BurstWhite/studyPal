@@ -24,6 +24,10 @@ final class AppModel {
     /// The chats' state and running turns. Kept here, not on the chat page, so a
     /// reply keeps streaming while the user is on another page.
     let chats = LiveChats(service: CoreChatService())
+    #if os(macOS)
+    /// What the page in front offers the menu bar, and what was chosen there.
+    let pageCommands = PageCommands()
+    #endif
 
     private var isCheckingSync = false
 

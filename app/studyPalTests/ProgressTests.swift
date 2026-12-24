@@ -57,6 +57,25 @@ struct ProgressTests {
         #expect(LimitLevel.nearlyFull.note == "即将用完")
     }
 
+    @Test func twoColumnsNeedTwoCardsOf340Points() {
+        #expect(!ProgressLayout.isTwoColumns(width: 695))
+        #expect(ProgressLayout.isTwoColumns(width: 696))
+    }
+
+    @Test func twoColumnsKeepTheWeekAndTheCoursesApartFromWhatNeedsAction() {
+        #expect(ProgressLayout.columns(twoColumns: true, hasOverdue: true)
+            == [[.week, .courses], [.overdue, .upcoming]])
+        #expect(ProgressLayout.columns(twoColumns: true, hasOverdue: false)
+            == [[.week, .courses], [.upcoming]])
+    }
+
+    @Test func oneColumnPutsWhatNeedsActionFirst() {
+        #expect(ProgressLayout.columns(twoColumns: false, hasOverdue: true)
+            == [[.week, .overdue, .upcoming, .courses]])
+        #expect(ProgressLayout.columns(twoColumns: false, hasOverdue: false)
+            == [[.week, .upcoming, .courses]])
+    }
+
     @Test func decodesUsageReportFromTheCore() throws {
         let json = """
         {"claude": {"found": true,

@@ -37,7 +37,7 @@ struct SystemCalendarSection: View {
                         .disabled(busy)
                 }
                 if calendar.hasCalendar {
-                    Button("清除系统日历", role: .destructive) { confirmingClear = true }
+                    DestructiveButton("清除系统日历") { confirmingClear = true }
                         .disabled(busy)
                         .confirmation("清除系统日历？", isPresented: $confirmingClear, message: clearMessage, confirmTitle: clearButton) {
                             clear()

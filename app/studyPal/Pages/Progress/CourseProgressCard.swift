@@ -9,7 +9,7 @@ struct CourseProgressCard: View {
     }
 
     var body: some View {
-        SectionCard("各课程的学习块", systemImage: "books.vertical") {
+        SectionCard("各课程的学习块") {
             if planned.isEmpty {
                 EmptyNote("还没有和作业关联的学习块。在「作业」页点「生成计划」，或者在「对话」里让助手帮你安排。")
             } else {
@@ -27,9 +27,9 @@ private struct CourseRow: View {
     let course: CourseProgress
 
     var body: some View {
-        HStack(spacing: 12) {
+        AdaptiveRow {
             Text(course.course)
-                .lineLimit(1)
+                .compactLineLimit(1)
                 .frame(minWidth: 72, maxWidth: 140, alignment: .leading)
             Meter(done: course.blocksDone, total: course.blocks, label: course.course)
                 .frame(maxWidth: .infinity)

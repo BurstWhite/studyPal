@@ -29,6 +29,11 @@ struct DeadlinesPage: View {
             guard let item = deleting else { return }
             Task { await writes.perform(.delete, on: item, model: model) }
         }
+        #if os(macOS)
+        .pageMenu(PageMenu(newItem: "添加作业", canAddItem: !adding)) { command in
+            if command == .newItem { adding = true }
+        }
+        #endif
         #if os(iOS)
         .navigationDestination(for: Assignment.ID.self) { id in
             DeadlineDetailScreen(id: id, items: assignments.value ?? [], writes: writes)
@@ -111,6 +116,7 @@ struct DeadlinesPage: View {
             run(done ? .complete : .reopen, on: item)
         })
         #if os(macOS)
+        .sidebarHover(isSelected: selected == item.id)
         .tag(item.id)
         .contextMenu {
             ForEach(DeadlineCommand.available(for: item)) { command in
@@ -166,9 +172,6 @@ struct DeadlinesPage: View {
         #endif
         ToolbarItem(placement: .primaryAction) {
             Button("添加作业", systemImage: "plus") { adding = true }
-                #if os(macOS)
-                .keyboardShortcut("n", modifiers: .command)
-                #endif
         }
     }
 

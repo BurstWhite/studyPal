@@ -40,7 +40,10 @@ struct TodayContent: View {
     private func loaded(_ schedule: TodaySchedule) -> some View {
         let exams = TodaySchedule.exams(data.upcoming.value ?? [], now: now)
         VStack(alignment: .leading, spacing: 16) {
-            TodayBanner(schedule: schedule, onOpenCalendar: openCalendar)
+            TodayBanner(
+                schedule: schedule,
+                tomorrow: TodaySchedule.tomorrowLine(data.upcoming.value ?? [], now: now),
+                onOpenCalendar: openCalendar)
             if width >= Self.twoColumnWidth {
                 HStack(alignment: .top, spacing: 16) {
                     mainColumn(schedule)

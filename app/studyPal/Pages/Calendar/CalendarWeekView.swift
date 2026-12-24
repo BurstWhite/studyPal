@@ -11,6 +11,8 @@ struct CalendarWeekView: View {
     let goToday: () -> Void
     let create: (Date) -> Void
     let open: (CalendarItem) -> Void
+    /// Whether the page has a sheet open. The menu bar's commands wait for it to close.
+    let sheetOpen: Bool
 
     @State private var clearing = false
 
@@ -27,21 +29,27 @@ struct CalendarWeekView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
             }
-            WeekHeader(days: days, gutter: gutter)
-                .fixedSize(horizontal: false, vertical: true)
-            if let items = store.items {
-                if items.contains(where: \.allDay) {
-                    AllDayRow(days: days, items: items, gutter: gutter, open: open)
+            VStack(spacing: 0) {
+                WeekHeader(days: days, gutter: gutter)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let items = store.items {
+                    if items.contains(where: \.allDay) {
+                        AllDayRow(days: days, items: items, gutter: gutter, open: open)
+                    }
+                    CalendarTimeGrid(
+                        days: days.map { GridDay(day: $0, items: CalendarLayout.placeDay(items, on: $0)) },
+                        gutter: gutter,
+                        hourHeight: 54,
+                        open: open,
+                        create: create)
+                } else if store.error == nil {
+                    LoadingView()
                 }
-                CalendarTimeGrid(
-                    days: days.map { GridDay(day: $0, items: CalendarLayout.placeDay(items, on: $0)) },
-                    gutter: gutter,
-                    hourHeight: 54,
-                    open: open,
-                    create: create)
+            }
+            // Behind the header, the all-day row and the hour grid, so the lines and entries stay on top.
+            .background { TodayColumnBand(days: days, gutter: gutter) }
+            if let items = store.items {
                 legend(isEmpty: items.isEmpty)
-            } else if store.error == nil {
-                LoadingView()
             }
         }
         .background(Palette.background)
@@ -53,16 +61,13 @@ struct CalendarWeekView: View {
                     Button { move(-1) } label: {
                         Label("上一周", systemImage: "chevron.left")
                     }
-                    .keyboardShortcut(.leftArrow, modifiers: .command)
                     .help("上一周")
 
                     Button("今天", action: goToday)
-                        .keyboardShortcut("t", modifiers: .command)
 
                     Button { move(1) } label: {
                         Label("下一周", systemImage: "chevron.right")
                     }
-                    .keyboardShortcut(.rightArrow, modifiers: .command)
                     .help("下一周")
                 }
             }
@@ -75,7 +80,6 @@ struct CalendarWeekView: View {
                 } label: {
                     Label("添加日程", systemImage: "plus")
                 }
-                .keyboardShortcut("n", modifiers: .command)
                 .help("添加日程")
             }
             ToolbarItem {
@@ -90,6 +94,20 @@ struct CalendarWeekView: View {
         .sheet(isPresented: $clearing) {
             ClearEventsSheet()
         }
+        .pageMenu(PageMenu(newItem: "添加日程", canAddItem: !hasSheet, hasWeeks: !hasSheet)) { command in
+            switch command {
+            case .newItem: create(newEventDefault)
+            case .previousWeek: move(-1)
+            case .today: goToday()
+            case .nextWeek: move(1)
+            case .clearEvents: clearing = true
+            }
+        }
+    }
+
+    /// While a sheet is open, the menu bar leaves the keys to its text fields.
+    private var hasSheet: Bool {
+        sheetOpen || clearing
     }
 
     /// The start for a new event from the toolbar: this week's today, or else the Monday.
@@ -121,6 +139,23 @@ struct CalendarWeekView: View {
         .foregroundStyle(Palette.mutedText)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+    }
+}
+
+/// A quiet tint behind today's column, from its header down through the hour grid.
+private struct TodayColumnBand: View {
+    let days: [Date]
+    let gutter: CGFloat
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Color.clear.frame(width: gutter)
+            ForEach(days, id: \.self) { day in
+                Rectangle()
+                    .fill(Dates.isSameDay(day, Date()) ? Palette.jadeSoft.opacity(0.35) : .clear)
+                    .frame(maxWidth: .infinity)
+            }
+        }
     }
 }
 

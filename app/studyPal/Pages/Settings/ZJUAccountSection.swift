@@ -84,7 +84,11 @@ struct ZJUAccountSection: View {
 
     private func signedIn(_ name: String, _ status: AccountStatus) -> some View {
         Group {
-            Text("已登录：\(name)")
+            LabeledContent("学号") {
+                Text(name)
+                    .foregroundStyle(Palette.mutedText)
+                    .textSelection(.enabled)
+            }
             syncRow("课表", status.lastSync.timetable, unit: "节课")
             syncRow("考试", status.lastSync.exams, unit: "场考试")
             syncRow("作业", status.lastSync.assignments, unit: "项待办")
@@ -92,7 +96,7 @@ struct ZJUAccountSection: View {
                 act { await account.sync() }
             }
             .disabled(account.work != nil)
-            Button("移除账号", role: .destructive) {
+            DestructiveButton("移除账号") {
                 confirmingRemoval = true
             }
             .disabled(account.work != nil)
@@ -102,12 +106,29 @@ struct ZJUAccountSection: View {
         }
     }
 
+    /// One part's latest sync: its name and result on one line, and when it ran under them.
+    /// VoiceOver reads the whole row at once.
     private func syncRow(_ label: String, _ entry: SyncLogEntry?, unit: String) -> some View {
-        LabeledContent(label) {
-            Text(ZJUText.syncLine(entry, unit: unit))
-                .multilineTextAlignment(.trailing)
-                .foregroundStyle(entry?.ok == false ? Palette.destructive : Palette.mutedText)
+        let failed = entry?.ok == false
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(label)
+                Spacer(minLength: 8)
+                if failed {
+                    Tag(ZJUText.syncResult(entry, unit: unit), tone: .danger)
+                } else {
+                    Text(ZJUText.syncResult(entry, unit: unit))
+                        .foregroundStyle(Palette.mutedText)
+                }
+            }
+            if let detail = ZJUText.syncDetail(entry) {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(failed ? Palette.destructive : Palette.mutedText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func captchaForm(_ dataURL: String) -> some View {

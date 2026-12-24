@@ -80,7 +80,7 @@ struct ChatRow: View {
         .contentShape(Rectangle())
     }
 
-    /// "11/12 16:00" on the Mac; on the iPhone also the model, when one was picked.
+    /// When it was last used on the Mac; on the iPhone also the model, when one was picked.
     private var subtitle: String {
         let time = ChatRow.updatedLabel(chat.updatedAt)
         #if os(macOS)
@@ -90,10 +90,13 @@ struct ChatRow: View {
         #endif
     }
 
-    /// `M/d HH:mm` in Beijing time, for a time the core stored in UTC.
-    static func updatedLabel(_ stored: String) -> String {
+    /// `今天 16:00`, `昨天 16:00` or `11/12 16:00` in Beijing time, for a time the core stored in UTC.
+    static func updatedLabel(_ stored: String, now: Date = .now) -> String {
         guard let date = Dates.parseSQLiteUTC(stored) else { return "" }
+        let time = Dates.formatTime(date)
+        if Dates.isSameDay(date, now) { return "今天 \(time)" }
+        if Dates.isSameDay(date, Dates.addDays(Dates.startOfDay(now), -1)) { return "昨天 \(time)" }
         let parts = Dates.calendar.dateComponents([.month, .day], from: date)
-        return "\(parts.month!)/\(parts.day!) \(Dates.formatTime(date))"
+        return "\(parts.month!)/\(parts.day!) \(time)"
     }
 }

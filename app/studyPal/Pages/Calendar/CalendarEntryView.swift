@@ -1,14 +1,14 @@
 import SwiftUI
 
 /// What fits in an entry's box. The location is dropped first when the box is
-/// short or narrow, then the time. Titles are always one line, cut off with an
+/// short or narrow, then the time; the narrowest box with a time has room for its start. Titles are always one line, cut off with an
 /// ellipsis, so nothing overlaps.
 nonisolated struct CalendarEntryDetail: Equatable, Sendable {
     let showsTime: Bool
     let showsLocation: Bool
 
     init(width: CGFloat, height: CGFloat) {
-        showsTime = height >= 32 && width >= 60
+        showsTime = height >= 32 && width >= 46
         showsLocation = showsTime && height >= 50 && width >= 96
     }
 }
@@ -41,6 +41,7 @@ extension CalendarCategory {
 struct CalendarEntryView: View {
     let item: CalendarItem
     let detail: CalendarEntryDetail
+    @State private var hovering = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -49,10 +50,11 @@ struct CalendarEntryView: View {
                 .strikethrough(item.isDone)
                 .lineLimit(1)
             if detail.showsTime {
-                Text(timeText)
-                    .font(.system(size: 10))
-                    .monospacedDigit()
-                    .lineLimit(1)
+                // The whole range when it fits, else only the start: a cut-off end reads as a wrong time.
+                ViewThatFits(in: .horizontal) {
+                    timeLine(timeText)
+                    timeLine(startText)
+                }
             }
             if detail.showsLocation, let location = item.location {
                 Text(location)
@@ -69,17 +71,34 @@ struct CalendarEntryView: View {
         .overlay(alignment: .leading) {
             item.category.color.frame(width: 3)
         }
+        .overlay {
+            if hovering {
+                RoundedRectangle(cornerRadius: 6).strokeBorder(item.category.color, lineWidth: 1)
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 6))
+        .onHover { hovering = $0 }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+    }
+
+    private func timeLine(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10))
+            .monospacedDigit()
+            .lineLimit(1)
     }
 
     private var titleText: String {
         (item.isDone ? "✓ " : "") + item.title
     }
 
+    private var startText: String {
+        Dates.formatTime(item.start)
+    }
+
     private var timeText: String {
-        "\(Dates.formatTime(item.start))–\(Dates.formatTime(item.end))"
+        "\(startText)–\(Dates.formatTime(item.end))"
     }
 
     private var accessibilityText: String {

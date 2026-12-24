@@ -122,6 +122,7 @@ struct CalendarPhoneView: View {
                 hourHeight: 56,
                 open: open,
                 create: create)
+                .padding(.trailing, 8)
         }
     }
 

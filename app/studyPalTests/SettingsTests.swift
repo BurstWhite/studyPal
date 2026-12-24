@@ -146,18 +146,23 @@ struct ZJUAccountTests {
 }
 
 struct ZJUTextTests {
-    @Test func aSuccessfulSyncLineShowsBeijingTimeAndTheCount() {
+    @Test func aSuccessfulSyncCountsItsItemsAndSaysWhenItRan() {
         let entry = SyncLogEntry(ok: true, message: nil, itemCount: 12, finishedAt: "2026-11-10 01:30:00")
-        #expect(ZJUText.syncLine(entry, unit: "节课") == "11/10 09:30 同步成功，12 节课")
+        #expect(ZJUText.syncResult(entry, unit: "节课") == "12 节课")
+        #expect(ZJUText.syncDetail(entry) == "11/10 09:30 同步")
     }
 
-    @Test func aFailedSyncLineShowsTheReason() {
+    @Test func aFailedSyncSaysSoAndGivesTheReasonUnderIt() {
         let entry = SyncLogEntry(ok: false, message: "教务网超时", itemCount: nil, finishedAt: "2026-11-10T01:30:00Z")
-        #expect(ZJUText.syncLine(entry, unit: "节课") == "11/10 09:30 同步失败：教务网超时")
+        #expect(ZJUText.syncResult(entry, unit: "节课") == "同步失败")
+        #expect(ZJUText.syncDetail(entry) == "11/10 09:30 · 教务网超时")
+        let unknown = SyncLogEntry(ok: false, message: nil, itemCount: nil, finishedAt: "2026-11-10T01:30:00Z")
+        #expect(ZJUText.syncDetail(unknown) == "11/10 09:30 · 未知原因")
     }
 
-    @Test func aPartNeverSyncedSaysSo() {
-        #expect(ZJUText.syncLine(nil, unit: "节课") == "还没有同步过")
+    @Test func aPartNeverSyncedSaysSoWithoutATime() {
+        #expect(ZJUText.syncResult(nil, unit: "节课") == "还没有同步过")
+        #expect(ZJUText.syncDetail(nil) == nil)
     }
 
     @Test func problemsNameOnlyTheFailingParts() {

@@ -131,6 +131,128 @@ struct TodayTests {
         #expect(TodaySchedule.dayLabel(now) == "12 月 23 日 周三")
     }
 
+    // MARK: Settled and open
+
+    @Test func settledIsPastEventsAndDoneBlocksInOrderAndTheRestIsOpen() {
+        let schedule = TodaySchedule(
+            events: [
+                event("社团例会", "2026-12-23T12:00:00+08:00", "2026-12-23T13:00:00+08:00"),
+                event("线代", "2026-12-23T13:25:00+08:00", "2026-12-23T15:00:00+08:00"),
+            ],
+            blocks: [
+                block(1, "已做", "2026-12-23T10:00:00+08:00", "2026-12-23T11:00:00+08:00", done: true),
+                block(2, "漏了", "2026-12-23T09:00:00+08:00", "2026-12-23T10:00:00+08:00"),
+                block(3, "晚上", "2026-12-23T16:00:00+08:00", "2026-12-23T17:00:00+08:00", done: true),
+            ],
+            now: now)
+        #expect(schedule.settled.map(\.title) == ["已做", "社团例会"])
+        #expect(schedule.open.map(\.title) == ["漏了", "线代", "晚上"])
+    }
+
+    @Test func missedBlocksPassedUnticked() {
+        let schedule = TodaySchedule(
+            events: [event("早课", "2026-12-23T08:00:00+08:00", "2026-12-23T09:00:00+08:00")],
+            blocks: [
+                block(1, "漏了", "2026-12-23T09:00:00+08:00", "2026-12-23T10:00:00+08:00"),
+                block(2, "做了", "2026-12-23T11:00:00+08:00", "2026-12-23T12:00:00+08:00", done: true),
+                block(3, "未到", "2026-12-23T15:00:00+08:00", "2026-12-23T16:00:00+08:00"),
+            ],
+            now: now)
+        let missed = schedule.items.filter { $0.isMissed(at: now) }.map(\.title)
+        #expect(missed == ["漏了"])
+        #expect(schedule.items.filter { $0.isFinished(at: now) }.map(\.title) == ["早课", "做了"])
+    }
+
+    @Test func tickingAMissedBlockMovesItIntoTheSettledItems() {
+        let schedule = TodaySchedule(
+            events: [],
+            blocks: [
+                block(1, "漏了", "2026-12-23T09:00:00+08:00", "2026-12-23T10:00:00+08:00", done: true),
+                block(2, "未到", "2026-12-23T15:00:00+08:00", "2026-12-23T16:00:00+08:00"),
+            ],
+            now: now)
+        #expect(schedule.settled.map(\.title) == ["漏了"])
+        #expect(schedule.open.map(\.title) == ["未到"])
+    }
+
+    @Test func aDoneBlockThatHasNotStartedIsFinishedButStaysOpen() {
+        let schedule = TodaySchedule(
+            events: [],
+            blocks: [block(1, "晚上", "2026-12-23T16:00:00+08:00", "2026-12-23T17:00:00+08:00", done: true)],
+            now: now)
+        #expect(schedule.items[0].isFinished(at: now))
+        #expect(!schedule.items[0].isSettled(at: now))
+        #expect(schedule.settled.isEmpty)
+    }
+
+    @Test func twoOrMoreSettledItemsFoldBehindTheButton() {
+        let schedule = TodaySchedule(
+            events: [
+                event("早课", "2026-12-23T08:00:00+08:00", "2026-12-23T09:00:00+08:00"),
+                event("社团", "2026-12-23T12:00:00+08:00", "2026-12-23T13:00:00+08:00"),
+            ],
+            blocks: [block(1, "漏了", "2026-12-23T10:00:00+08:00", "2026-12-23T11:00:00+08:00")],
+            now: now)
+        #expect(schedule.foldsSettled)
+        #expect(schedule.visibleItems.map(\.title) == ["漏了"])
+    }
+
+    @Test func aSingleSettledItemIsShownInPlaceInTimeOrder() {
+        let schedule = TodaySchedule(
+            events: [event("早课", "2026-12-23T08:30:00+08:00", "2026-12-23T09:30:00+08:00")],
+            blocks: [block(1, "漏了", "2026-12-23T08:00:00+08:00", "2026-12-23T09:00:00+08:00")],
+            now: now)
+        #expect(schedule.settled.map(\.title) == ["早课"])
+        #expect(!schedule.foldsSettled)
+        #expect(schedule.visibleItems.map(\.title) == ["漏了", "早课"])
+    }
+
+    @Test func noSettledItemsMeansNothingToFold() {
+        let schedule = TodaySchedule(
+            events: [event("英语", "2026-12-23T16:00:00+08:00", "2026-12-23T17:00:00+08:00")],
+            blocks: [], now: now)
+        #expect(!schedule.foldsSettled)
+        #expect(schedule.visibleItems.map(\.title) == ["英语"])
+    }
+
+    // MARK: Tomorrow
+
+    @Test func tomorrowLineNamesTheFirstTimedEntryOfTomorrowWithItsPlace() {
+        let line = TodaySchedule.tomorrowLine([
+            event("线性代数（甲）", "2026-12-24T10:00:00+08:00", "2026-12-24T11:40:00+08:00", location: "紫金港西2-101"),
+            event("英语", "2026-12-24T14:00:00+08:00", "2026-12-24T15:00:00+08:00"),
+        ], now: now)
+        #expect(line == "明天第一项：10:00 线性代数（甲） · 紫金港西2-101")
+    }
+
+    @Test func tomorrowLineOmitsThePlaceWhenThereIsNone() {
+        let line = TodaySchedule.tomorrowLine([
+            event("英语", "2026-12-24T14:00:00+08:00", "2026-12-24T15:00:00+08:00", location: ""),
+        ], now: now)
+        #expect(line == "明天第一项：14:00 英语")
+    }
+
+    @Test func tomorrowLineIgnoresTheDayAfterAndAllDayEntries() {
+        #expect(TodaySchedule.tomorrowLine([
+            event("后天", "2026-12-25T08:00:00+08:00", "2026-12-25T09:00:00+08:00"),
+            event("校运动会", "2026-12-24T00:00:00+08:00", "2026-12-25T00:00:00+08:00", allDay: true),
+        ], now: now) == nil)
+        #expect(TodaySchedule.tomorrowLine([
+            event("校运动会", "2026-12-24T00:00:00+08:00", "2026-12-25T00:00:00+08:00", allDay: true),
+            event("英语", "2026-12-24T14:00:00+08:00", "2026-12-24T15:00:00+08:00"),
+        ], now: now) == "明天第一项：14:00 英语")
+    }
+
+    @Test func tomorrowLineDoesNotDependOnTheOrderOfTheEntries() {
+        let late = event("英语", "2026-12-24T14:00:00+08:00", "2026-12-24T15:00:00+08:00")
+        let early = event("线代", "2026-12-24T10:00:00+08:00", "2026-12-24T11:00:00+08:00")
+        let same = event("甲课", "2026-12-24T10:00:00+08:00", "2026-12-24T11:00:00+08:00")
+        #expect(TodaySchedule.tomorrowLine([late, early], now: now)
+                == TodaySchedule.tomorrowLine([early, late], now: now))
+        #expect(TodaySchedule.tomorrowLine([early, same], now: now)
+                == TodaySchedule.tomorrowLine([same, early], now: now))
+    }
+
     // MARK: Due soon
 
     @Test func dueSoonIsOpenItemsWithinFortyEightHoursIncludingOverdue() {

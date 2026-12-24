@@ -58,6 +58,43 @@ nonisolated struct TodaySchedule: Sendable {
         items.isEmpty ? "今天没有安排，可以自由支配。" : "今天的安排都结束了。"
     }
 
+    /// Past events and done study blocks, in order: what the timeline folds away.
+    var settled: [TimelineItem] {
+        items.filter { $0.isSettled(at: now) }
+    }
+
+    /// Everything else, in order: missed blocks, what is on now and what is still to come.
+    var open: [TimelineItem] {
+        items.filter { !$0.isSettled(at: now) }
+    }
+
+    /// Settled items are folded behind a button only when there are two or more; one is shown in place.
+    var foldsSettled: Bool {
+        settled.count >= 2
+    }
+
+    /// The rows shown before any settled item is unfolded.
+    var visibleItems: [TimelineItem] {
+        foldsSettled ? open : items
+    }
+
+    /// The banner's line about tomorrow: the first timed entry that starts tomorrow, e.g.
+    /// `明天第一项：10:00 线性代数（甲） · 紫金港西2-101`. Nil when tomorrow has none.
+    /// Ties are broken by title and place, so the order of `entries` does not matter.
+    static func tomorrowLine(_ entries: [CalendarEntry], now: Date) -> String? {
+        let tomorrow = Dates.addDays(Dates.startOfDay(now), 1)
+        let candidates = entries.filter { !$0.allDay }.compactMap { entry -> (start: Date, entry: CalendarEntry)? in
+            guard let start = Dates.parse(entry.start), Dates.isSameDay(start, tomorrow) else { return nil }
+            return (start, entry)
+        }
+        guard let first = candidates.min(by: { lhs, rhs in
+            (lhs.start, lhs.entry.title, lhs.entry.location ?? "") < (rhs.start, rhs.entry.title, rhs.entry.location ?? "")
+        }) else { return nil }
+        let (start, entry) = (first.start, first.entry)
+        let location = entry.location ?? ""
+        return "明天第一项：\(Dates.formatTime(start)) \(entry.title)" + (location.isEmpty ? "" : " · \(location)")
+    }
+
     /// Minutes elapsed and in total for an item, for its progress bar.
     static func minutes(of item: TimelineItem, now: Date) -> (done: Int, total: Int) {
         let total = Int(item.end.timeIntervalSince(item.start)) / 60
@@ -174,6 +211,21 @@ nonisolated struct TimelineItem: Identifiable, Hashable, Sendable {
 
     func isPast(at now: Date) -> Bool {
         end <= now
+    }
+
+    /// Whether the row reads as finished: an event that has ended, or a study block that is done.
+    func isFinished(at now: Date) -> Bool {
+        block == nil ? isPast(at: now) : isDone
+    }
+
+    /// Past and finished: the timeline folds these away.
+    func isSettled(at now: Date) -> Bool {
+        isPast(at: now) && isFinished(at: now)
+    }
+
+    /// A study block whose time has passed without being ticked.
+    func isMissed(at now: Date) -> Bool {
+        isPast(at: now) && !isFinished(at: now)
     }
 
     /// The label of an event's source: 考试, 日程 for the user's own, or 课程.

@@ -37,7 +37,8 @@ struct CalendarPage: View {
             move: { weeks in anchor = Dates.addDays(anchor, 7 * weeks) },
             goToday: { anchor = Dates.startOfDay(Date()) },
             create: { start in editor = .newEvent(start: start) },
-            open: open)
+            open: open,
+            sheetOpen: editor != nil)
         #else
         CalendarPhoneView(
             weekStart: weekStart,

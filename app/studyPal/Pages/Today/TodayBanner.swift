@@ -1,9 +1,11 @@
 import SwiftUI
 
 /// The featured item of the day: what is on now with how far through it we are,
-/// or what comes next. Shows a line of text when nothing is left today.
+/// or what comes next. When nothing is left today it says so, and names tomorrow's first item.
 struct TodayBanner: View {
     let schedule: TodaySchedule
+    /// Tomorrow's first item, from `TodaySchedule.tomorrowLine`; shown only when nothing is left today.
+    let tomorrow: String?
     /// Opens the calendar. Nil where the page has no button for it.
     var onOpenCalendar: (() -> Void)?
 
@@ -22,21 +24,28 @@ struct TodayBanner: View {
                         .lineLimit(2)
                     Text(meta(for: featured))
                         .font(.callout)
-                        .foregroundStyle(Palette.mutedText)
+                        .foregroundStyle(Palette.onJadeSoft)
                         .lineLimit(2)
                     if let following = schedule.bannerFollowing {
                         Text(following)
                             .font(.callout)
-                            .foregroundStyle(Palette.mutedText)
+                            .foregroundStyle(Palette.onJadeSoft)
                     }
                     if schedule.current != nil {
                         progressBar
                     }
                 }
             } else {
-                Text(schedule.idleText)
-                    .font(.title3.weight(.medium))
-                    .foregroundStyle(Palette.foreground)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(schedule.idleText)
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(Palette.foreground)
+                    if let tomorrow {
+                        Text(tomorrow)
+                            .font(.callout)
+                            .foregroundStyle(Palette.onJadeSoft)
+                    }
+                }
             }
             Spacer(minLength: 8)
             #if os(macOS)
