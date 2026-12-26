@@ -14,78 +14,66 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+
 jobs:
-  check:
-    name: Format, types and tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  core:
+    name: Go core
+    # The core is only ever built for Apple platforms, so it is tested on one.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: core
     steps:
       - uses: actions/checkout@v7
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-go@v7
         with:
-          bun-version-file: .bun-version
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
 
       - name: Check formatting
-        run: bun run format:check
+        run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
 
-      - name: Type check
-        run: bun run typecheck
+      - name: Check go.mod
+        run: go mod tidy -diff
 
-      - name: Type check the iPhone app
-        run: bun run --cwd apps/mobile typecheck
+      - name: Vet
+        run: go vet ./...
 
       - name: Run tests
-        run: bun test
+        run: go test -race ./...
 
-  build:
-    name: Build the macOS app
-    # The app bundles a Swift helper that links EventKit, so it builds on macOS only.
-    runs-on: macos-latest
-    needs: check
-    timeout-minutes: 30
+  app:
+    name: Mac and iPhone app
+    runs-on: xcode-27
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-go@v7
         with:
-          bun-version-file: .bun-version
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      # Runs `build:sidecar` first (the Bun server and the Swift helper), then
-      # compiles the Tauri shell and assembles studyPal.app.
-      - name: Build the app
-        run: bun run app:build
-
-      - name: Check the bundle is complete
+      - name: Test the Mac app
         run: |
-          app="src-tauri/target/release/bundle/macos/studyPal.app"
-          for binary in studypal studypal-server studypal-eventkit; do
-            test -x "$app/Contents/MacOS/$binary" || { echo "missing $binary"; exit 1; }
-          done
-          /usr/libexec/PlistBuddy -c "Print :NSCalendarsFullAccessUsageDescription" "$app/Contents/Info.plist"
+          xcodebuild -project app/studyPal.xcodeproj -scheme studyPal \
+            -destination 'platform=macOS,arch=arm64' -quiet test
 
-      # Zipped with ditto so the bundle keeps its executable bits and symlinks.
-      - name: Package the app
+      - name: Build the iPhone app
         run: |
-          ditto -c -k --keepParent \
-            src-tauri/target/release/bundle/macos/studyPal.app \
-            studyPal-macos-arm64.zip
+          xcodebuild -project app/studyPal.xcodeproj -scheme studyPal \
+            -destination 'generic/platform=iOS Simulator' -quiet build
+
+      - name: Package the Mac app
+        run: app/Scripts/package.sh dist
 
       - uses: actions/upload-artifact@v7
         with:
           name: studyPal-macos-arm64
-          path: studyPal-macos-arm64.zip
+          path: dist/*.dmg
           if-no-files-found: error
           retention-days: 14

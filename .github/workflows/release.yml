@@ -1,7 +1,9 @@
 name: Release
 
-# Push a tag such as v0.2.0 (matching `version` in src-tauri/tauri.conf.json)
-# to publish a release. The app checks the release's latest.json on startup.
+# Push a tag such as v0.3.0 (matching MARKETING_VERSION in the Xcode project) to
+# publish a release of the Mac app. The app checks the release's latest.json on
+# startup, and so do the versions before 0.3.0, which were built with Tauri: the
+# file names, the signature and latest.json keep the format those expect.
 on:
   push:
     tags: ["v*"]
@@ -9,39 +11,52 @@ on:
 permissions:
   contents: write
 
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+
 jobs:
   release:
     name: Build and publish the macOS app
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-go@v7
         with:
-          bun-version-file: .bun-version
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Package the app
+        run: |
+          version="$(app/Scripts/package.sh dist | tail -1)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "The app is version $version, but the tag is $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      # Builds the app, signs the update with the repository secret, and
-      # uploads the bundle plus latest.json to the release for this tag.
-      - uses: tauri-apps/tauri-action@v0
+      # Fails, and writes nothing, unless the signature checks out against the
+      # public key that is built into the app.
+      - name: Sign the update
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          STUDYPAL_DIST: "1"
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
-        with:
-          tauriScript: bunx tauri
-          args: --bundles app,dmg --config src-tauri/tauri.dist.conf.json
-          tagName: ${{ github.ref_name }}
-          releaseName: studyPal ${{ github.ref_name }}
-          releaseDraft: false
-          includeUpdaterJson: true
+        working-directory: core
+        run: |
+          go run ./cmd/studypal-release \
+            -archive ../dist/studyPal_aarch64.app.tar.gz \
+            -version "$VERSION" \
+            -url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/studyPal_aarch64.app.tar.gz" \
+            -out ../dist
+
+      # latest.json goes up last: until then, no app sees the new version.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "studyPal $GITHUB_REF_NAME" --generate-notes \
+            "dist/studyPal_${VERSION}_aarch64.dmg" \
+            dist/studyPal_aarch64.app.tar.gz \
+            dist/studyPal_aarch64.app.tar.gz.sig
+          gh release upload "$GITHUB_REF_NAME" dist/latest.json

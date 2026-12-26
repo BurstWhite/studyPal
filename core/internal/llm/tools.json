@@ -1,0 +1,241 @@
+[
+  {
+    "name": "list_events",
+    "description": "列出一段时间内的日程：课程、考试、手动日程和学习块。回答与日程有关的问题或安排时间前先调用。范围最多 62 天。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "ISO 8601 时间，带时区，例如 2026-11-10T19:00:00+08:00"
+        },
+        "to": {
+          "type": "string",
+          "description": "ISO 8601 时间，带时区，例如 2026-11-10T19:00:00+08:00"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "write": false
+  },
+  {
+    "name": "list_assignments",
+    "description": "列出作业及截止时间，以及老师写的作业说明和附件名（如果有）。默认只返回未完成的；include_closed 为 true 时也返回已完成和已忽略的。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "include_closed": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "write": false
+  },
+  {
+    "name": "find_free_slots",
+    "description": "找出一段时间内没有课程、日程和学习块的空档（每天 8:00–22:00，北京时间）。安排学习块之前调用。范围最多 62 天。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "ISO 8601 时间，带时区，例如 2026-11-10T19:00:00+08:00"
+        },
+        "to": {
+          "type": "string",
+          "description": "ISO 8601 时间，带时区，例如 2026-11-10T19:00:00+08:00"
+        },
+        "min_minutes": {
+          "type": "integer",
+          "description": "空档的最短时长，默认 30 分钟"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "write": false
+  },
+  {
+    "name": "create_event",
+    "description": "在日程表里添加一条不重复的日程。用户会先看到并确认。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "starts_at": {
+          "type": "string",
+          "description": "ISO 8601 时间，带时区，例如 2026-11-10T19:00:00+08:00"
+        },
+        "ends_at": {
+          "type": "string",
+          "description": "ISO 8601 时间，带时区，例如 2026-11-10T19:00:00+08:00"
+        },
+        "location": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "reminders_minutes_before": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 40320
+          },
+          "description": "提前多少分钟提醒，可以给多个，例如 [1440, 60] 表示提前一天和提前一小时。0 表示到点提醒。"
+        }
+      },
+      "required": [
+        "title",
+        "starts_at",
+        "ends_at"
+      ],
+      "additionalProperties": false
+    },
+    "write": true
+  },
+  {
+    "name": "create_study_blocks",
+    "description": "创建一个或多个学习块（为完成某项作业或复习安排的时间段）。尽量放在空档里。用户会先看到并确认。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "starts_at": {
+                "type": "string",
+                "description": "ISO 8601 时间，带时区，例如 2026-11-10T19:00:00+08:00"
+              },
+              "ends_at": {
+                "type": "string",
+                "description": "ISO 8601 时间，带时区，例如 2026-11-10T19:00:00+08:00"
+              },
+              "assignment_id": {
+                "type": "integer",
+                "description": "这个学习块对应的作业编号（来自 list_assignments），没有就不填"
+              },
+              "reminders_minutes_before": {
+                "type": "array",
+                "maxItems": 5,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 40320
+                },
+                "description": "提前多少分钟提醒，可以给多个，例如 [1440, 60] 表示提前一天和提前一小时。0 表示到点提醒。"
+              }
+            },
+            "required": [
+              "title",
+              "starts_at",
+              "ends_at"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "blocks"
+      ],
+      "additionalProperties": false
+    },
+    "write": true
+  },
+  {
+    "name": "set_reminders",
+    "description": "给一条已有的日程（含课程和考试）、作业或学习块设置提醒。新列表会替换这一项上之前由用户设置的提醒；空列表表示取消。作业自带的截止前 48 小时和 24 小时提醒、考试自带的提前一周和一天提醒始终保留，不需要重复设置。作业的提醒时间从截止时间往前算，其余从开始时间往前算。用户会先看到并确认。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "type": "string",
+          "enum": [
+            "event",
+            "assignment",
+            "study_block"
+          ],
+          "description": "event 指 list_events 里 kind 为 event、class 或 exam 的条目"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "minutes_before": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 40320
+          },
+          "description": "提前多少分钟提醒，可以给多个，例如 [1440, 60] 表示提前一天和提前一小时。0 表示到点提醒。"
+        }
+      },
+      "required": [
+        "target",
+        "id",
+        "minutes_before"
+      ],
+      "additionalProperties": false
+    },
+    "write": true
+  },
+  {
+    "name": "set_study_block_done",
+    "description": "把一个学习块标记为已完成或未完成。用户会先看到并确认。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "done": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "done"
+      ],
+      "additionalProperties": false
+    },
+    "write": true
+  },
+  {
+    "name": "delete_study_block",
+    "description": "删除一个学习块。用户会先看到并确认。",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "write": true
+  }
+]
